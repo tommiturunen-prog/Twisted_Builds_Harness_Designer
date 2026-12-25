@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "io/KicadNetlist.h"
 
-#include <QCollator>
 #include <QCoreApplication>
 #include <QHash>
-#include <QLocale>
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <cmath>
 
 namespace tbh::io {
 
@@ -124,11 +123,35 @@ QString unescaped(QString text)
     return text.replace(QLatin1String("{slash}"), QLatin1String("/"));
 }
 
-QCollator naturalOrder()
+// Digit runs compare as numbers ("2" before "10", "A2" before "A10"). Not QCollator: its
+// numeric mode does nothing in the C locale on some platforms.
+bool naturalLess(const QString &a, const QString &b)
 {
-    QCollator collator(QLocale::c());
-    collator.setNumericMode(true);
-    return collator;
+    qsizetype i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a[i].isDigit() && b[j].isDigit()) {
+            qsizetype x = i, y = j;
+            while (x < a.size() && a[x].isDigit())
+                ++x;
+            while (y < b.size() && b[y].isDigit())
+                ++y;
+            while (i < x - 1 && a[i] == u'0')
+                ++i;
+            while (j < y - 1 && b[j] == u'0')
+                ++j;
+            if (x - i != y - j)
+                return x - i < y - j;
+            for (; i < x; ++i, ++j)
+                if (a[i] != b[j])
+                    return a[i] < b[j];
+        } else {
+            if (a[i] != b[j])
+                return a[i] < b[j];
+            ++i;
+            ++j;
+        }
+    }
+    return a.size() - i < b.size() - j;
 }
 
 // "~" is KiCad's "no name"; generic connector symbols name their pins "Pin_1".
@@ -253,15 +276,12 @@ std::optional<KicadNetlist> parseKicadNetlist(const QByteArray &data, QString *e
                     known.insert(node.pin);
                     c.pins.push_back({node.pin, {}});
                 }
-        const QCollator order = naturalOrder();
-        std::stable_sort(c.pins.begin(), c.pins.end(), [&](const KicadPin &a, const KicadPin &b) {
-            return order.compare(a.number, b.number) < 0;
-        });
+        std::stable_sort(c.pins.begin(), c.pins.end(),
+                         [](const KicadPin &a, const KicadPin &b) { return naturalLess(a.number, b.number); });
     }
-    const QCollator order = naturalOrder();
     std::stable_sort(netlist.components.begin(), netlist.components.end(),
-                     [&](const KicadComponent &a, const KicadComponent &b) {
-                         return order.compare(a.reference, b.reference) < 0;
+                     [](const KicadComponent &a, const KicadComponent &b) {
+                         return naturalLess(a.reference, b.reference);
                      });
     return netlist;
 }
@@ -412,8 +432,9 @@ KicadImport buildFromKicadNetlist(const KicadNetlist &netlist, const KicadImport
         fragment.splices.push_back(std::move(splice));
     }
 
-    // Schematic: the connector with the most wires (an ECU) on the left, the others stacked
-    // on the right, splices between them. Positions are on the 20-unit grid.
+    // Schematic: the connector with the most wires (an ECU) at the top of the left column, the
+    // others on whichever of the two columns is shorter, splices spread down between them.
+    // Positions are on the 20-unit grid.
     QHash<QString, int> wired;
     for (const Wire &w : fragment.wires)
         for (const WireEnd *end : {&w.endA, &w.endB})
@@ -423,21 +444,27 @@ KicadImport buildFromKicadNetlist(const KicadNetlist &netlist, const KicadImport
     for (const Connector &c : fragment.connectors)
         if (!main || wired.value(c.id) > wired.value(main->id))
             main = &c;
-    double rightY = 0;
-    for (const Connector &c : fragment.connectors) {
+    double leftY = 0, rightY = 0;
+    auto place = [&](const Connector &c, bool left) {
+        double &y = left ? leftY : rightY;
         SchematicPlacement placement;
-        if (&c != main) {
-            placement.position = QPointF(800, rightY);
-            rightY += 120 + 20.0 * double(c.pins.size()); // header, rows and a gap
-        }
+        placement.position = QPointF(left ? 0 : 800, y);
         fragment.schematic.placements[c.id] = placement;
-    }
+        y += 120 + 20.0 * double(c.pins.size()); // header, rows and a gap
+    };
+    if (main)
+        place(*main, true);
+    for (const Connector &c : fragment.connectors)
+        if (&c != main)
+            place(c, leftY < rightY);
+    const double height = std::max(leftY, rightY);
+    const double step = std::max(60.0, 20.0 * std::floor(height / double(fragment.splices.size() + 1) / 20.0));
     double spliceY = 60;
     for (const Splice &s : fragment.splices) {
         SchematicPlacement placement;
         placement.position = QPointF(540, spliceY);
         fragment.schematic.placements[s.id] = placement;
-        spliceY += 80;
+        spliceY += step;
     }
     return result;
 }

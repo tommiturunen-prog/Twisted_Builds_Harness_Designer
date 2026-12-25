@@ -16,6 +16,7 @@ class TestKicadNetlist : public QObject
 private slots:
     void netNames();
     void parsesKicadExport();
+    void pinsSortByNumber();
     void buildsConnectorsWiresAndSplices();
     void leavesUnchosenPartsOut();
     void rejectsOtherFiles();
@@ -69,6 +70,20 @@ void TestKicadNetlist::parsesKicadExport()
     QVERIFY(!io::looksLikeConnector(QStringLiteral("R1")));
     for (const char *reference : {"U1", "K1", "F2", "WBO1", "CN3"})
         QVERIFY(io::looksLikeConnector(QString::fromLatin1(reference)));
+}
+
+void TestKicadNetlist::pinsSortByNumber()
+{
+    const auto netlist = io::parseKicadNetlist(
+        "(export (components (comp (ref \"J10\")) (comp (ref \"J2\") (libsource (lib \"a\") (part \"b\"))))"
+        " (libparts (libpart (lib \"a\") (part \"b\") (pins (pin (num \"10\")) (pin (num \"2\"))"
+        " (pin (num \"A10\")) (pin (num \"1\")) (pin (num \"A2\"))))))");
+    QVERIFY(netlist);
+    QCOMPARE(netlist->components[0].reference, QStringLiteral("J2"));
+    QStringList numbers;
+    for (const io::KicadPin &pin : netlist->components[0].pins)
+        numbers << pin.number;
+    QCOMPARE(numbers.join(u' '), QStringLiteral("1 2 10 A2 A10"));
 }
 
 void TestKicadNetlist::buildsConnectorsWiresAndSplices()

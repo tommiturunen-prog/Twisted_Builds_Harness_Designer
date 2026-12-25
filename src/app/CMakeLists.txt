@@ -51,6 +51,7 @@ add_library(tbh_app_lib STATIC
     ui/properties/SpliceCoveringEditor.h ui/properties/SpliceCoveringEditor.cpp
     ui/properties/PremadeIncludesEditor.h ui/properties/PremadeIncludesEditor.cpp
     ui/AssemblyDialogs.h ui/AssemblyDialogs.cpp
+    ui/KicadImportDialog.h ui/KicadImportDialog.cpp
     ui/LibraryFoldersBox.h ui/LibraryFoldersBox.cpp
     ui/PreferencesDialog.h ui/PreferencesDialog.cpp
     ui/theme/Theme.h ui/theme/Theme.cpp

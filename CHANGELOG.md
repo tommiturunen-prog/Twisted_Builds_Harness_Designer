@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### KiCad netlist import
+- **File > Import KiCad Netlist...** adds connectors and wires from a KiCad netlist (`.net`) to the
+  current schematic sheet, as one undo step. You choose which symbols are connectors. A net on two
+  of their pins becomes a wire, on three or more a splice. End a net name with a color and a size
+  (`TPS_BLK_0.75`, `CLT_GRN-YEL_20AWG`) to set them. Importing again adds new copies; it does not
+  update what is already there.
+
 ## 0.1.3
 
 > **A note from Twisted Builds LLC:** we are releasing v0.1.3 earlier than planned. Our latest

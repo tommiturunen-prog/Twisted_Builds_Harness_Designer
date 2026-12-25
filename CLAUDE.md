@@ -191,6 +191,10 @@ run the `screenshots`/`screenshot` test functions in `tests/app`.
   like any sleeving (inside diameter vs bundle + margin). Seeded "Non-expanding braid" type,
   nominal 1/8-1 in (`seed-nonexp-*`, approximate), reaches existing libraries once via
   `withNewSeedEntries`.
+- Branch `kicad-netlist-import`: File > Import KiCad Netlist (`core/io/KicadNetlist.*`,
+  `app/ui/KicadImportDialog.*`, inserted through `SchematicView::insertAssembly`; no schema
+  change). New harness items only; updating an earlier import is not done. Tested with a KiCad 7
+  export (`tests/core/data/kicad_harness.net`), not yet with the user's own files.
 - Still open (not in any finished milestone): UI for manual wire route overrides (`routeSegmentIds`), keyboard-only wire/segment drawing,
   translations for languages other than English.
 - User preferences: inches by default (mm/cm optional, set in Edit > Preferences); work on a

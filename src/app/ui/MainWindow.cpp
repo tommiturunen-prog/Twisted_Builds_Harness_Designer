@@ -16,6 +16,8 @@
 #include "schematic/SchematicScene.h"
 #include "ui/ExportOptionsDialog.h"
 #include "ui/HelpDialog.h"
+#include "ui/KicadImportDialog.h"
+#include "io/KicadNetlist.h"
 #include "io/TbhFile.h"
 #include "model/Assembly.h"
 #include "ui/AssemblyDialogs.h"
@@ -41,6 +43,7 @@
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFile>
 #include <QFileOpenEvent>
 #include <QInputDialog>
 #include <QRegularExpression>
@@ -727,6 +730,9 @@ void MainWindow::createMenus()
     file->addAction(tr("&Save"), QKeySequence::Save, this, &MainWindow::save);
     file->addAction(tr("Save &As..."), QKeySequence::SaveAs, this, &MainWindow::saveAs);
     file->addSeparator();
+    QAction *importKicad = file->addAction(tr("&Import KiCad Netlist..."), this, &MainWindow::importKicadNetlist);
+    importKicad->setObjectName(QStringLiteral("importKicadAction"));
+    importKicad->setStatusTip(tr("Add the connectors and wires of a KiCad netlist to this schematic sheet"));
     file->addAction(tr("&Export BOM (CSV)..."), this, [this] { m_bom->exportCsv(); });
     file->addAction(tr("Export Build Package (&PDF)..."), this, [this] { exportPdf(PrintContent::BuildPackage); });
     file->addAction(tr("Export &Cut List (PDF)..."), this, [this] { exportPdf(PrintContent::CutList); });
@@ -1288,6 +1294,56 @@ void MainWindow::insertAssembly()
         assembly->info.name = QFileInfo(dialog.path()).completeBaseName();
     showEditor(m_schematic);
     m_schematic->insertAssembly(std::move(*assembly));
+}
+
+void MainWindow::importKicadNetlist()
+{
+    const QString title = tr("Import KiCad Netlist");
+    const QString path = QFileDialog::getOpenFileName(this, title, QString(),
+                                                      tr("KiCad netlist (*.net);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, title, tr("Cannot open %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
+        return;
+    }
+    // Far above any real netlist; keeps a wrong file from filling memory.
+    constexpr qint64 kMaxBytes = 32 * 1024 * 1024;
+    QString error;
+    std::optional<io::KicadNetlist> netlist;
+    if (file.size() <= kMaxBytes)
+        netlist = io::parseKicadNetlist(file.readAll(), &error);
+    else
+        error = tr("The file is too large to be a netlist.");
+    if (!netlist) {
+        QMessageBox::warning(this, title, error);
+        return;
+    }
+
+    KicadImportDialog dialog(*netlist, m_document->wireStyle().gauge, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    io::KicadImportOptions options = dialog.options();
+    for (const Splice &s : m_document->model()->harness().splices)
+        options.usedSpliceLabels.insert(s.label);
+    io::KicadImport result = io::buildFromKicadNetlist(*netlist, options);
+    const int connectors = int(result.fragment.connectors.size());
+    const int wires = int(result.fragment.wires.size());
+    if (connectors > 0) {
+        result.fragment.info.name = QFileInfo(path).completeBaseName();
+        showEditor(m_schematic);
+        m_schematic->insertAssembly(std::move(result.fragment)); // one undo step
+    }
+
+    QMessageBox box(QMessageBox::Information, title,
+                    tr("Added %n connector(s).", nullptr, connectors) + u' ' + tr("Added %n wire(s).", nullptr, wires),
+                    QMessageBox::Ok, this);
+    if (!result.notes.isEmpty()) {
+        box.setInformativeText(tr("Check the notes under Show Details."));
+        box.setDetailedText(result.notes.join(u'\n'));
+    }
+    box.exec();
 }
 
 void MainWindow::reloadLibraries(bool deferWarnings)

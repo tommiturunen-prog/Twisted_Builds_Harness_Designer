@@ -52,7 +52,8 @@ struct KicadNetlist
 // nullopt, with `error` set, when `data` is not a KiCad netlist or has no components.
 std::optional<KicadNetlist> parseKicadNetlist(const QByteArray &data, QString *error = nullptr);
 
-// True for references that are usually connectors (J, P, X, CN followed by a number).
+// True unless the reference is a resistor, capacitor, inductor or diode (R, C, L, D and a
+// number): in a harness schematic ECUs, sensors, relays and fuses are where wires end.
 bool looksLikeConnector(const QString &reference);
 
 // What a net name says. The sheet path is dropped, then endings separated by "_" are read:

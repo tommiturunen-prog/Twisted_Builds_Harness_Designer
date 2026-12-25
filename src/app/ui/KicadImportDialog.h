@@ -12,7 +12,7 @@ namespace tbh::app {
 
 class GaugeEditor;
 
-// File > Import KiCad Netlist: which symbols are connectors (J, P, X, CN are preselected)
+// File > Import KiCad Netlist: which symbols are connectors (all but R, C, L and D are preselected)
 // and the gauge of wires whose net name gives none.
 class KicadImportDialog : public QDialog
 {

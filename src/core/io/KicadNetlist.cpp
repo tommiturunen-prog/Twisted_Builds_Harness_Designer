@@ -268,8 +268,8 @@ std::optional<KicadNetlist> parseKicadNetlist(const QByteArray &data, QString *e
 
 bool looksLikeConnector(const QString &reference)
 {
-    static const QRegularExpression pattern(QStringLiteral("^(J|P|X|CN)\\d+$"));
-    return pattern.match(reference).hasMatch();
+    static const QRegularExpression pattern(QStringLiteral("^[RCLD]\\d+$"));
+    return !pattern.match(reference).hasMatch();
 }
 
 NetNameInfo parseNetName(const QString &name)

@@ -30,7 +30,7 @@ private slots:
         QSettings().clear();
     }
 
-    // The dialog preselects J*, the import goes onto the sheet, and one undo removes it all.
+    // The dialog leaves R1 out, the import goes onto the sheet, and one undo removes it all.
     void dialogAndInsert()
     {
         QFile file(QStringLiteral(TBH_DATA_DIR "/kicad_harness.net"));

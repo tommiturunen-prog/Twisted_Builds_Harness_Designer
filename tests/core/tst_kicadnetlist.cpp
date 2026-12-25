@@ -67,6 +67,8 @@ void TestKicadNetlist::parsesKicadExport()
     QCOMPARE(netlist.nets.size(), 9u);
     QVERIFY(io::looksLikeConnector(QStringLiteral("J1")));
     QVERIFY(!io::looksLikeConnector(QStringLiteral("R1")));
+    for (const char *reference : {"U1", "K1", "F2", "WBO1", "CN3"})
+        QVERIFY(io::looksLikeConnector(QString::fromLatin1(reference)));
 }
 
 void TestKicadNetlist::buildsConnectorsWiresAndSplices()

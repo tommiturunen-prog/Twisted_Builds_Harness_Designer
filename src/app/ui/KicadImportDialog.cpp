@@ -20,7 +20,8 @@ KicadImportDialog::KicadImportDialog(const io::KicadNetlist &netlist, const Gaug
     auto *layout = new QVBoxLayout(this);
 
     auto *intro = new QLabel(tr("Checked symbols are added as connectors on the current sheet, with a wire for "
-                                "each net between them. Leave resistors, fuses and other parts unchecked."));
+                                "each net between them. Check everything a wire ends on, such as ECUs, sensors, relays "
+                                "and fuses."));
     intro->setWordWrap(true);
     layout->addWidget(intro);
 
